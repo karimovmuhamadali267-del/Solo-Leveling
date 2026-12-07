@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<title>Система</title>
+<style>
+:root{--bg:#050914;--panel:rgba(14,30,66,.55);--line:#2f6bff;--glow:rgba(47,107,255,.45);--tx:#dce8ff;--mut:#7f95c4;--ok:#47e0a8;--bad:#ff5d73;--gold:#ffd166;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 60% at 50% -10%,#10265c 0,var(--bg) 60%) fixed var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:480px;margin:0 auto;padding:16px 14px 40px}
+.win{border:1px solid var(--line);background:var(--panel);box-shadow:0 0 18px var(--glow),inset 0 0 22px rgba(47,107,255,.12);border-radius:6px;padding:14px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--mut)}
+.top{display:flex;gap:14px;align-items:center}
+.lv{width:80px;height:80px;flex:none;border:2px solid var(--line);border-radius:50%;display:grid;place-content:center;text-align:center;box-shadow:0 0 16px var(--glow)}
+.lv b{font-size:32px;line-height:1}.lv small{color:var(--mut);font-size:12px}
+.nm{font:600 20px system-ui}.rank{color:var(--gold);font-size:14px;margin-top:4px}
+.bar{height:10px;background:rgba(127,149,196,.2);border-radius:5px;overflow:hidden;margin:12px 0 4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#2f6bff,#6fd3ff);box-shadow:0 0 10px var(--line);transition:width .5s}
+.row{display:flex;justify-content:space-between;color:var(--mut);font-size:13px}
+.q{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(47,107,255,.25)}
+.q:first-of-type{border-top:0}
+.q .tx{flex:1}.q small{color:var(--mut)}
+.q.done .tx span{text-decoration:line-through;opacity:.55}
+.chk{width:40px;height:40px;border:2px solid var(--ok);border-radius:4px;color:var(--ok);font-size:20px}
+.btn{border:1px solid var(--line);background:var(--line);color:#fff;border-radius:4px;padding:10px 14px;font:600 15px system-ui}
+.btn.ghost{background:none;color:var(--mut);border-color:rgba(127,149,196,.4)}
+.pen{color:var(--mut);font-size:13px;margin:8px 0 0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.g .w{grid-column:span 2}
+input[type=time],textarea{background:rgba(0,0,0,.2);border:1px solid rgba(47,107,255,.5);border-radius:4px;color:var(--tx);padding:10px;font:inherit;width:100%}
+textarea{font:12px monospace}
+.ov{position:fixed;inset:0;background:rgba(2,5,14,.82);display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+.ov.on{display:flex}
+.ov .win{max-width:340px;text-align:center;margin:0;background:#0a1634}
+.ov h3{margin:0 0 8px;font-size:20px}.ov p{margin:0 0 14px;color:var(--mut);white-space:pre-line}
+.cam{position:fixed;inset:0;background:#000;display:none;z-index:10}.cam.on{display:block}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.hud{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.75));text-align:center}
+#ct{font-size:56px;font-weight:700;text-shadow:0 0 12px var(--line)}#cs{color:var(--mut);margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="ov" id="ov"><div class="win"><h3 id="ot"></h3><p id="om"></p><button class="btn" style="width:100%" data-a="ok">Принято</button></div></div>
+<div class="cam" id="cam"><video id="vd" playsinline muted></video><canvas id="cv"></canvas><div class="hud"><div id="ct"></div><div id="cs"></div><button class="btn" data-a="stop">Стоп</button></div></div>
+<script type="module">
+const $=id=>document.getElementById(id),KEY='system-v2',TODAY=()=>new Date().toLocaleDateString('sv');
+const ang=(a,b,c)=>{const v=(p,q)=>[(p.x-q.x)*asp,p.y-q.y],u=v(a,b),w=v(c,b);return Math.abs(Math.atan2(u[0]*w[1]-u[1]*w[0],u[0]*w[0]+u[1]*w[1]))*180/Math.PI};
+let asp=1.33,S=null,msgs=[],CAM=null,DET=null,AC,alT;
+const EX={
+ sq:{n:'Приседания',u:'раз',b:20,f:(L,s)=>ang(L[23+s],L[25+s],L[27+s]),lo:105,hi:160},
+ pu:{n:'Отжимания',u:'раз',b:10,f:(L,s)=>ang(L[11+s],L[13+s],L[15+s]),lo:90,hi:155},
+ su:{n:'Пресс',u:'раз',b:15,f:(L,s)=>ang(L[11+s],L[23+s],L[25+s]),lo:95,hi:150},
+ ja:{n:'Прыжки «звёздочка»',u:'раз',b:30,f:L=>(L[15].y>L[11].y&&L[16].y>L[12].y?1:0)+(Math.abs(L[27].x-L[28].x)<1.3*Math.abs(L[11].x-L[12].x)?1:0),lo:.5,hi:1.5},
+ pl:{n:'Планка',u:'сек',b:20}
+};
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S)S={level:1,xp:0,streak:0,start:TODAY(),day:TODAY(),wk:-1,prog:{},paid:{},time:'18:00',notif:false,alarmDay:''};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const need=l=>100+(l-1)*50,rank=l=>l<10?'E':l<20?'D':l<30?'C':l<45?'B':l<60?'A':'S';
+const dn=ds=>Math.max(0,Math.floor((new Date(ds)-new Date(S.start))/864e5));
+function qs(n){const w=Math.floor(n/7),d=n%7,I=Object.keys(EX);return[0,1,2].map(i=>{const id=I[(w*2+i)%5];return{id,t:Math.round(EX[id].b*(1+.1*w)*(1+.08*d)),x:30+5*d+10*w}})}
+function beep(f,d){try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.25;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function alarm(on){clearInterval(alT);if(on){const r=()=>{beep(660,.15);setTimeout(()=>beep(990,.3),220)};r();alT=setInterval(r,1200)}}
+function showM(){const m=msgs.shift();if(!m){alarm(false);$('ov').classList.remove('on');return}$('ot').textContent=m[0];$('om').textContent=m[1];$('ov').classList.add('on');alarm(m[2])}
+function push(t,x,a){msgs.push([t,x,a]);if(!$('ov').classList.contains('on'))showM()}
+function roll(){
+ const t=TODAY();
+ if(S.day!==t){
+  const miss=qs(dn(S.day)).filter(q=>(S.prog[q.id]||0)<q.t);
+  if(miss.length){const p=Math.floor(miss.reduce((a,q)=>a+q.x,0)/2);S.xp=Math.max(0,S.xp-p);S.streak=0;push('Штраф','Квесты не были выполнены.\n−'+p+' XP',false)}else S.streak++;
+  S.prog={};S.paid={};S.day=t;
+ }
+ const w=Math.floor(dn(t)/7);
+ if(w!==S.wk){S.wk=w;push('Новая неделя','Новые квесты. Сложность выше.\nС каждым днём нагрузка растёт.',true)}
+ save();
+}
+function tick(){const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+ if(S.alarmDay!==TODAY()&&hm>=S.time){S.alarmDay=TODAY();save();push('Время квестов','Пора выполнять задания.\nНажмите «Начать» и встаньте перед камерой.',true)}}
+function addXp(x){S.xp+=x;while(S.xp>=need(S.level)){S.xp-=need(S.level);S.level++;push('Новый уровень','Вы достигли уровня '+S.level,false)}}
+async function getDet(){
+ if(DET)return DET;
+ const m=await import('./vendor/vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks('./vendor');
+ const mk=d=>m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'./vendor/pose.task',delegate:d},runningMode:'VIDEO',numPoses:1});
+ try{DET=await mk('GPU')}catch(e){DET=await mk('CPU')}
+ return DET;
+}
+async function go(id){
+ const q=qs(dn(TODAY())).find(k=>k.id===id);if(!q||(S.prog[id]||0)>=q.t)return;
+ $('cam').classList.add('on');$('cs').textContent='Загрузка…';$('ct').textContent='';
+ try{
+  const det=await getDet(),st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false}),vd=$('vd');
+  vd.srcObject=st;await vd.play();$('cv').width=vd.videoWidth;$('cv').height=vd.videoHeight;asp=vd.videoWidth/vd.videoHeight;
+  CAM={id,q,st,base:S.prog[id]||0,cnt:0,stg:'',last:performance.now(),run:true};
+  $('cs').textContent=id==='pl'?'Примите упор лёжа боком к камере':'Встаньте так, чтобы вас было видно целиком';
+  loop(det);
+ }catch(e){stop();alert('Камера или модель недоступны: '+e.message)}
+}
+function loop(det){
+ const c=CAM;if(!c||!c.run)return;
+ const vd=$('vd'),cv=$('cv'),g=cv.getContext('2d'),now=performance.now(),dt=(now-c.last)/1000;c.last=now;
+ g.clearRect(0,0,cv.width,cv.height);
+ let r;try{r=det.detectForVideo(vd,now)}catch(e){}
+ const L=r&&r.landmarks&&r.landmarks[0];
+ if(!L)$('cs').textContent='Встаньте в кадр целиком';
+ else{
+  g.fillStyle='#6fd3ff';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{g.beginPath();g.arc(L[i].x*cv.width,L[i].y*cv.height,6,0,7);g.fill()});
+  const vis=k=>[11,13,15,23,25,27].reduce((a,i)=>a+(L[i+k].visibility||0),0),s=vis(1)>vis(0)?1:0,e=EX[c.id];
+  if(c.id==='pl'){const ok=ang(L[11+s],L[23+s],L[27+s])>160&&Math.abs(L[11+s].y-L[27+s].y)<.3;if(ok)c.cnt+=dt;$('cs').textContent=ok?'Держите':'Выровняйте тело в линию'}
+  else{const v=e.f(L,s);if(v>e.hi){if(c.stg==='b'){c.cnt++;beep(1200,.1)}c.stg='a'}else if(v<e.lo&&c.stg==='a')c.stg='b';$('cs').textContent='Считаю повторения'}
+ }
+ const tot=c.base+Math.floor(c.cnt);S.prog[c.id]=tot;$('ct').textContent=tot+' / '+c.q.t;
+ if(tot>=c.q.t){const q=c.q;stop();if(!S.paid[q.id]){S.paid[q.id]=1;addXp(q.x);beep(880,.15);setTimeout(()=>beep(1320,.4),200);push('Квест выполнен','+'+q.x+' XP',false)}save();render();return}
+ requestAnimationFrame(()=>loop(det));
+}
+function stop(){if(CAM){CAM.run=false;CAM.st&&CAM.st.getTracks().forEach(t=>t.stop())}CAM=null;$('cam').classList.remove('on');save();render()}
+const LN=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications;
+async function setNotif(){
+ const ln=LN();if(!ln){alert('Уведомления работают только в приложении Android.');return}
+ try{
+  const p=await ln.requestPermissions();
+  if(p.display!=='granted'){alert('Разрешение не выдано. Включите уведомления в настройках телефона.');return}
+  try{await ln.createChannel({id:'quests',name:'Квесты',importance:5,vibration:true})}catch(e){}
+  await ln.cancel({notifications:[{id:1},{id:2}]});
+  const a=S.time.split(':').map(Number);
+  await ln.schedule({notifications:[
+   {id:1,title:'Система',body:'Время квестов. Пора тренироваться.',channelId:'quests',schedule:{on:{hour:a[0],minute:a[1]},allowWhileIdle:true}},
+   {id:2,title:'Система: предупреждение',body:'Невыполненные квесты принесут штраф.',channelId:'quests',schedule:{on:{hour:21,minute:30},allowWhileIdle:true}}]});
+  S.notif=true;save();render();
+ }catch(e){alert('Ошибка: '+e.message)}
+}
+function exp(){const t=JSON.stringify(S),b=$('bk');b.value=t;b.select();try{navigator.clipboard.writeText(t).then(()=>alert('Копия скопирована. Сохраните её в надёжном месте.'),()=>alert('Скопируйте текст вручную.'))}catch(e){alert('Скопируйте текст вручную.')}}
+function imp(){try{const o=JSON.parse($('bk').value);if(!o.start||!o.prog)throw 0;S=o;save();render();alert('Данные восстановлены.')}catch(e){alert('Текст не подходит.')}}
+function reset(){if(confirm('Все данные будут удалены. Продолжить?')){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}}
+function render(){
+ const n=dn(TODAY()),w=Math.floor(n/7),d=n%7,q=qs(n),nx=need(S.level);
+ $('app').innerHTML=`<div class="win"><div class="top"><div class="lv"><small>Ур.</small><b>${S.level}</b></div><div style="flex:1"><div class="nm">Игрок</div><div class="rank">Ранг ${rank(S.level)} · серия ${S.streak} дн.</div></div></div>
+ <div class="bar"><i style="width:${Math.round(S.xp/nx*100)}%"></i></div><div class="row"><span>XP</span><span>${S.xp} / ${nx}</span></div></div>
+ <div class="win"><h2>Квесты · неделя ${w+1}, день ${d+1}</h2>${q.map(k=>{const e=EX[k.id],p=Math.min(S.prog[k.id]||0,k.t),ok=p>=k.t;
+ return`<div class="q ${ok?'done':''}"><div class="tx"><span>${e.n}: ${k.t} ${e.u}</span><br><small>${p} / ${k.t} · +${k.x} XP</small><div class="bar" style="height:6px;margin:6px 0 0"><i style="width:${p/k.t*100}%"></i></div></div>${ok?'<span class="chk" style="display:grid;place-content:center">✓</span>':`<button class="btn" data-a="go" data-i="${k.id}">Начать</button>`}</div>`}).join('')}
+ <p class="pen">Выполнение засчитывается только по камере. Каждый день нагрузка растёт, каждую неделю меняются упражнения.</p></div>
+ <div class="win"><h2>Время квестов и уведомления</h2><div class="g"><input type="time" id="tm" value="${S.time}" aria-label="Время квестов"><button class="btn" data-a="notif">${S.notif?'Обновить':'Включить'}</button></div>
+ <p class="pen">${S.notif?'Уведомления включены.':'Включите, чтобы телефон напоминал со звуком.'}</p></div>
+ <div class="win"><h2>Резервная копия</h2><textarea id="bk" rows="3" placeholder="Для восстановления вставьте текст сюда"></textarea>
+ <div class="g"><button class="btn ghost" data-a="exp">Скопировать</button><button class="btn ghost" data-a="imp">Восстановить</button></div></div>
+ <button class="btn ghost" style="width:100%" data-a="reset">Начать заново</button>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='go')go(b.dataset.i);else if(a==='stop')stop();else if(a==='ok')showM();else if(a==='notif')setNotif();else if(a==='exp')exp();else if(a==='imp')imp();else if(a==='reset')reset()});
+document.addEventListener('change',e=>{if(e.target.id==='tm'){S.time=e.target.value;save();if(S.notif)setNotif()}});
+render();roll();render();tick();setInterval(tick,15000);
+</script>
+</body>
+</html>
